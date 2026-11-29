@@ -4,6 +4,8 @@
 #include "../hittable.h"
 #include "../utilities/aabb.h"
 
+//should only be grid-sdfs 
+//data from here: tovacinni.github.io/sdf-explorer
 class phy_sdf : public phy_hittable
 {
 public:
