@@ -51,7 +51,7 @@ public:
         int k = std::min((int)gz, nz - 2);
         double fx = gx - i, fy = gy - j, fz = gz - k;
 
-        // trilinear
+        // trilinear, this is yucky but...
         double c00 = at(i, j, k) * (1 - fx) + at(i + 1, j, k) * fx;
         double c10 = at(i, j + 1, k) * (1 - fx) + at(i + 1, j + 1, k) * fx;
         double c01 = at(i, j, k + 1) * (1 - fx) + at(i + 1, j, k + 1) * fx;
@@ -78,27 +78,110 @@ public:
         return unit_vector(g);
     }
 
+    // sphere tracing: the sdf says how far it is to the nearest surface, so the ray can safely step that far.
+    // works from outside (front_face = true) and from inside (front_face = false)
     bool hit(const ray &r, interval ray_t, phy_hit_record &rec) override
     {
-        return false;
+        const int max_steps = 128;
+        const double eps = 1e-4 * scale;          // close enough to call it the surface
+        const double min_step = 0.05 * cell_size * scale; // keeps it moving when the grid value is tiny but not zero
+
+        double dir_len = r.direction().length();
+        if (dir_len < 1e-12)
+        {
+            return false;
+        }
+
+        // only march the part of the ray inside the grid box
+        double t0, t1;
+        if (!box_overlap(r, ray_t, t0, t1))
+        {
+            return false;
+        }
+
+        double t = t0;
+        double d = distance(r.at(t));
+        double start_sign = (d < 0) ? -1.0 : 1.0;
+        bool found = false;
+
+        for (int step = 0; step < max_steps && t <= t1; step++)
+        {
+            if (std::fabs(d) < eps)
+            {
+                found = true;
+                break;
+            }
+
+            double t_prev = t;
+            t += std::max(std::fabs(d), min_step) / dir_len; // distance is in world units, t is in direction units
+            if (t > t1)
+            {
+                t = t1;
+            }
+            d = distance(r.at(t));
+
+            // overshot the surface (the interpolated field isn't a perfect distance), bisect back onto it
+            if (d * start_sign < 0)
+            {
+                double lo = t_prev, hi = t;
+                for (int b = 0; b < 32; b++)
+                {
+                    double mid = 0.5 * (lo + hi);
+                    double dm = distance(r.at(mid));
+                    if (dm * start_sign < 0)
+                    {
+                        hi = mid;
+                    }
+                    else
+                    {
+                        lo = mid;
+                    }
+                }
+                t = 0.5 * (lo + hi);
+                found = true;
+                break;
+            }
+            if (t >= t1)
+            {
+                break;
+            }
+        }
+
+        if (!found)
+        {
+            return false;
+        }
+
+        rec.t = t;
+        rec.p = r.at(rec.t);
+        vec3 outward_normal = normal_at(rec.p);
+        rec.set_normal(r, outward_normal); // flips the normal and sets front_face = false when hit from inside
+        rec.bay_coord = vec3(0.);
+        rec.hit_object = shared_from_this();
+
+        return true;
     }
 
     phy_aabb bounding_box() const override
     {
-        return phy_aabb();
+        vec3 lo = center + vec3(local_min, local_min, local_min) * scale;
+        vec3 hi = center + vec3(local_max, local_max, local_max) * scale;
+        return phy_aabb(lo, hi);
     }
 
     void position(vec3 &newPos) override
     {
+        center = newPos; //shoould be ok
     }
 
     void update_state() override
     {
+        copy(next_state, current_state); // copy the next predicted state to the new state;
     }
 
     double hit_adjuster() const override
     {
-        return 0.0;
+        return 0.1;
     }
 
     bool is_inside(const ray &r) const override
@@ -154,7 +237,7 @@ public:
         cell_size = (local_max - local_min) / (axis.data.size() - 1);
     }
 
-    // raw grid value, fortran order means x changes fastest
+    // raw grid value, fortran order means x changes fastest!
     double at(int i, int j, int k) const
     {
         return grid[i + nx * (j + ny * k)];
@@ -169,9 +252,41 @@ private:
     double local_min = -1.0, local_max = 1.0; // grid covers [local_min, local_max]^3 in local space
     double cell_size = 0.0;                   // spacing between samples in local space
 
-    // placement in the world
     vec3 center = vec3(0.);
     double scale = 1.0;
+
+    // clip ray_t to where the ray is inside the grid box (slab test), t0/t1 are the entry/exit t
+    bool box_overlap(const ray &r, const interval &ray_t, double &t0, double &t1) const
+    {
+        t0 = ray_t.min;
+        t1 = ray_t.max;
+        double lo = local_min * scale, hi = local_max * scale;
+        for (int a = 0; a < 3; a++)
+        {
+            double o = r.origin()[a] - center[a];
+            double dir = r.direction()[a];
+            if (std::fabs(dir) < 1e-12)
+            {
+                if (o < lo || o > hi)
+                {
+                    return false; // parallel to this slab and outside it
+                }
+                continue;
+            }
+            double ta = (lo - o) / dir, tb = (hi - o) / dir;
+            if (ta > tb)
+            {
+                std::swap(ta, tb);
+            }
+            t0 = std::max(t0, ta);
+            t1 = std::min(t1, tb);
+            if (t1 < t0)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
 
     static uint32_t read_u32(const unsigned char *b) { return b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t)b[3] << 24); }
     static uint16_t read_u16(const unsigned char *b) { return b[0] | (b[1] << 8); }
