@@ -201,8 +201,8 @@ int main()
     sim.set_rigid_integrator(rigid_integrator::runge_kutta_4);
     //START OF WORLD DEF ===================
 
-    int sdf_id = sim.add_sdf_object("models/sdf/surface/Fish.npz", vec3(0, 0, 0), 10.0);
-    auto render_sdf = std::make_shared<sdf>("models/sdf/surface/Fish.npz", mat, vec3(0, 0, 0), 10.0);
+    int sdf_id = sim.add_sdf_object("models/sdf/grid/Fish.npz", vec3(0, 0, 0), 10.0);
+    auto render_sdf = std::make_shared<sdf>("models/sdf/grid/Fish.npz", mat, vec3(0, 0, 0), 10.0);
     world.add(render_sdf);
     sim.connect_objects(render_sdf->id, sdf_id);
     //END OF WORLD DEF ====================
