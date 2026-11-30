@@ -102,7 +102,8 @@ public:
 
     for (int step = 0; step < MAX_STEPS && t <= t1; step++)
     {
-      if (std::fabs(d) < eps)
+      // dont accept on step 0 to prevent acne due to self-hitting
+      if (step > 0 && std::fabs(d) < eps)
       {
         found = true;
         break;
