@@ -145,6 +145,15 @@ public:
         return;
     }
 
+    //idk if we need to connect them or not
+    int add_sdf_object(const std::string &file_path, const vec3 &pos, double scale)
+    {
+        auto new_sdf = std::make_shared<phy_sdf>(file_path, pos, scale);
+        simulation.world.add(new_sdf);
+        new_sdf->is_static = true; //no updating position! for now.
+        return new_sdf->id;
+    }
+
     void add_wind_resistance(double coefficient, double area)
     {
         simulation.forces.push_back(std::make_shared<wind_resistance>(0.47, pi * 1.0 * 1.0));

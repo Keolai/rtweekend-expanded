@@ -12,6 +12,7 @@
 #include "include/particle_containers/particle_container.h"
 #include "include/particle_containers/metaball.h"
 #include "include/particle_containers/particle_mesh.h"
+#include "include/sdf.h"
 
 #include "include/physics_layer.h"
 
@@ -25,7 +26,7 @@
 
 #define SIM_RATE_MS 10 // interval
 
-#define RECORDING true
+#define RECORDING false
 #define MAX_RECORDING_STEPS 1000
 
 std::atomic<bool> running{true};
@@ -198,101 +199,14 @@ int main()
 
     sim.set_soft_integrator(soft_integrator::runge_kutta_4);
     sim.set_rigid_integrator(rigid_integrator::runge_kutta_4);
+    //START OF WORLD DEF ===================
 
-    // sim.add_vortex_force(vec3(0), vec3(0, 1, 0), 5);
-    // sim.add_range_force(vec3(0), 2, 10);
-
-    // mesh teapot_Model = mesh("models/solid_teapot.obj", tex_mat, world); //this is to check stuff
-    // int tea_physics = sim.add_mesh_to_world("models/solid_teapot.obj",true);
-
-    // smiles
-    // auto my_sphere = std::make_shared<sphere>(vec3(0), 1, smile_mat);
-    // int sphere_physics = sim.add_sphere_to_world(vec3(0), 1, true);
-    // sim.connect_objects(my_sphere->id, sphere_physics);
-    // world.add(my_sphere);
-
-    // bowl
-    //  auto bowl_Model = std::make_shared<mesh>("models/bowl.obj", tex_mat, world); //this is to check stuff
-    //  int bowl_physics = sim.add_mesh_to_world("models/bowl.obj",true);
-    //  sim.connect_objects(bowl_Model->id,bowl_physics);
-
-    // plane
-    auto plane_Model = std::make_shared<mesh>("models/plane.obj", tex_mat, world); // this is to check stuff
-    int plane_physics = sim.add_mesh_to_world("models/plane.obj", true);
-    sim.connect_objects(plane_Model->id, plane_physics);
-
-    // PARAMETERS=(const vec3 &position, const vec3 &direction, double spread, double speed, double flow, bool is_flock)
-    // FLOCKING DEMO
-    //  particle_emitter& emitter = sim.add_particle_emitter(vec3(0,4,0),vec3(0,-1,0),0.1,1,500,true);
-    //  emitter.behavior = emitter_behavior::flocking;
-    //  auto vis_emitter = std::make_shared<metaball>(emitter.particles,smile_mat, 0.1);
-
-    // PREDATOR/PREY DEMO
-    //  particle_emitter& emitter = sim.add_particle_emitter(vec3(0,4,0),vec3(0,-1,0),0,1,500,true);
-    //  emitter.behavior = emitter_behavior::fluid;
-    //  auto vis_emitter = std::make_shared<particle_container>(emitter.particles,smile_mat, second_mat, 0.2);
-
-    // auto vis_emitter = std::make_shared<particle_mesh_container>(emitter.particles, "models/ufo.obj", ufo_mat, 0.30);
-    //  world.add(vis_emitter);
-
-    // SOFT BODY DEMO
-    //  auto cloth = sim.add_cloth_to_world(4.0, 4.0, 15, 15, 1.0, true);
-    //  // set_stiffness(double stretch, double bend, double damping)
-    //  cloth->set_stiffness(80, 20, 2, 2);
-    //  vec3 cloth_pos(0, 8, 0);
-    //  cloth->position(cloth_pos);
-    //  sim.connect_soft_model(cloth, smile_mat, world);
-
-    // closed mesh
-    // auto jelly = sim.add_soft_model_to_world("models/chicken.obj", 1.0, true);
-    // //// set_stiffness(double stretch, double bend, double damping)
-    // // the original (40, 10, 1) was tuned for the 8-node cube
-    // jelly->set_stiffness(3000, 800, 6, 1000);
-    // // jelly->set_stiffness(40,10,1); //rectangles and such
-    // jelly->pressure = 500; // higher stiffness needs more pressure, but too high causes explosion
-    // vec3 jelly_pos(0, 10, 1);
-    // jelly->position(jelly_pos);
-    // sim.connect_soft_model(jelly, chicken_mat, world); //
-
-    // big jelly to bounce on
-    // auto big_jelly = sim.add_soft_model_to_world("models/big_jelly.obj", 1.0);
-    // big_jelly->set_stiffness(10000, 2500, 12);
-    // big_jelly->pressure = 4000; // higher stiffness needs more pressure, but too high causes explosion
-    // vec3 big_jelly_pos(0, 4, 0);
-    // big_jelly->position(big_jelly_pos);
-    // sim.connect_soft_model(big_jelly, second_mat, world);
-
-    // particle_emitter& sec_emitter = sim.add_particle_emitter(vec3(0.5,4,0),vec3(0,-1,0),1,1,20);
-    // auto sec_vis_emitter = std::make_shared<metaball>(sec_emitter.particles,second_mat, 0.2);
-    // world.add(sec_vis_emitter);
-
-    // CUBE FALLING DEMO
-    //  sim.add_force(vec3(0,10,0),1);
-    //  int model = sim.add_mesh_to_world("models/closed_cube.obj",true);
-    //  auto my_model = std::make_shared<mesh>("models/open_cube.obj",cube_mat,world);
-
-    // for (int i = 0; i < 10; i++)
-    // {
-    //     int cube_physics_id1 = sim.add_mesh_to_world("models/chicken.obj", false, true, 0.5, vec3(i * 3, 4 + (i * 3), 1));
-    //     auto mycube1 = std::make_shared<mesh>("models/chicken.obj", chicken_mat, world);
-
-    //     sim.connect_objects(mycube1->id, cube_physics_id1);
-    // }
-
-    int cube_physics_id1 = sim.add_mesh_to_world("models/cone.obj", false, true, 0.5, vec3(0, 2, 1));
-    auto mycube1 = std::make_shared<mesh>("models/cone.obj", met, world);
-
-    int chicken_physics_id1 = sim.add_mesh_to_world("models/bowl.obj", false, true, 0.5, vec3(0,8, 1));
-    auto mychicken1 = std::make_shared<mesh>("models/bowl.obj", second_mat, world);
-
-    sim.connect_objects(mychicken1->id, chicken_physics_id1);
-
-    sim.connect_objects(mycube1->id, cube_physics_id1);
-
-    // sim.connect_objects(my_model->id, model);
-    // END OF CUBE FALLING
-
-    // sim.connect_objects(mySphere2->id,sphere_physics_id_rigid);
+    int sdf_id = sim.add_sdf_object("models/sdf/surface/Fish.npz", vec3(0, 0, 0), 10.0);
+    auto render_sdf = std::make_shared<sdf>("models/sdf/surface/Fish.npz", mat, vec3(0, 0, 0), 10.0);
+    world.add(render_sdf);
+    sim.connect_objects(render_sdf->id, sdf_id);
+    //END OF WORLD DEF ====================
+    
 
     sim.set_render_objects(world);
 
@@ -308,11 +222,11 @@ int main()
     cam.max_depth = 25;
 
     cam.vfov = 70;
-    cam.lookfrom = point3(5, 5, 3); // 0 5 10 default
-    cam.lookat = point3(0, 3, 0);
+    cam.lookfrom = point3(4, 5,1 ); // 0 5 10 default
+    cam.lookat = point3(0, 0, 0);
     cam.vup = vec3(0, 1, 0);
     cam.ambient = color(0.1);
-    cam.image_resolution = 4;
+    cam.image_resolution = 1;
     cam.shadow_samples = 1; // 0 == no shadows
 
     // cam.add_light(std::make_shared<spot_light>(point3(1,3,5), color(0.7,0.7,0.4), 150, 0.22,0.3,vec3(0,0,-2)));
