@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#define MAX_STEPS 128
+
 //should only be grid-sdfs
 //data from here: tovacinni.github.io/sdf-explorer
 //surface has 2M points per shape, grid is 1M
@@ -36,9 +38,9 @@ public:
         vec3 local = (pos - center) / scale;
 
         // clamp into the grid, outside it add the distance to the box (an over-estimate, fine far away)
-        vec3 clamped(std::clamp(local.x(), local_min, local_max),
-                     std::clamp(local.y(), local_min, local_max),
-                     std::clamp(local.z(), local_min, local_max));
+        vec3 clamped(std::min(std::max(local.x(), local_min), local_max),
+                     std::min(std::max(local.y(), local_min), local_max),
+                     std::min(std::max(local.z(), local_min), local_max));
         double outside = (local - clamped).length();
 
         // continuous grid coordinates
@@ -82,7 +84,6 @@ public:
     // works from outside (front_face = true) and from inside (front_face = false)
     bool hit(const ray &r, interval ray_t, phy_hit_record &rec) override
     {
-        const int max_steps = 128;
         const double eps = 1e-4 * scale;          // close enough to call it the surface
         const double min_step = 0.05 * cell_size * scale; // keeps it moving when the grid value is tiny but not zero
 
@@ -104,7 +105,7 @@ public:
         double start_sign = (d < 0) ? -1.0 : 1.0;
         bool found = false;
 
-        for (int step = 0; step < max_steps && t <= t1; step++)
+        for (int step = 0; step < MAX_STEPS && t <= t1; step++)
         {
             if (std::fabs(d) < eps)
             {
