@@ -149,7 +149,7 @@ public:
     int add_sdf_object(const std::string &file_path, const vec3 &pos, double scale)
     {
         auto new_sdf = std::make_shared<phy_sdf>(file_path, pos, scale);
-        simulation.world.add(new_sdf);
+        simulation.add_sdf_body(new_sdf);
         new_sdf->is_static = true; //no updating position! for now.
         return new_sdf->id;
     }

@@ -67,6 +67,7 @@ public:
     phy_hittable_list world;
     std::shared_ptr<phy_bvh_node> world_bvh;
     std::vector<particle_emitter> emitters;
+    std::vector<shared_ptr<phy_sdf>> sdf_objects; //these should all be treated as static objects
 
     std::vector<shared_ptr<force>> forces;
     std::vector<std::shared_ptr<soft_model>> soft_bodies; // kept out of world so nodes don't hit their own triangles ehh
@@ -738,6 +739,14 @@ public:
         body->id = world.cur_id;
         world.cur_id++;
         soft_bodies.push_back(body);
+        idMap[body->id] = body;
+    }
+
+    void add_sdf_body(std::shared_ptr<phy_sdf> body)
+    {
+        body->id = world.cur_id;
+        world.cur_id++;
+        sdf_objects.push_back(body);
         idMap[body->id] = body;
     }
 
