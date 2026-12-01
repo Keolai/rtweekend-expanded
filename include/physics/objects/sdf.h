@@ -3,7 +3,7 @@
 
 #include "../hittable.h"
 #include "../utilities/aabb.h"
-#include "../outside_libraries/npy.hpp"
+#include "../outside_libraries/npy.hpp" //numpy header
 
 #include <algorithm>
 #include <cstdint>
@@ -23,7 +23,7 @@ class phy_sdf : public phy_hittable
 {
 public:
     phy_sdf(){}
-    // center: where the sdf's local origin goes in the world, scale: uniform size multiplier
+    // center: where the sdf's local origin goes in the world, scale: uniform size multiplier, duh
     phy_sdf(const std::string &filename, const vec3 &center = vec3(0.), double scale = 1.0)
         : filename(filename), center(center), scale(scale)
     {
@@ -37,7 +37,7 @@ public:
     {
         vec3 local = (pos - center) / scale;
 
-        // clamp into the grid, outside it add the distance to the box (an over-estimate, fine far away)
+        // clamp into the grid, outside it we only know the distance to the box (see the return below)
         vec3 clamped(std::min(std::max(local.x(), local_min), local_max),
                      std::min(std::max(local.y(), local_min), local_max),
                      std::min(std::max(local.z(), local_min), local_max));
@@ -62,7 +62,11 @@ public:
         double c1 = c01 * (1 - fy) + c11 * fy;
         double d = c0 * (1 - fz) + c1 * fz;
 
-        return (d + outside) * scale;
+        if (outside > 0)
+        {
+            return std::max(outside, d - outside) * scale;
+        }
+        return d * scale;
     }
 
     // surface normal at pos (gradient of the distance field), central differences one cell wide
@@ -81,7 +85,7 @@ public:
     }
 
     // sphere tracing: the sdf says how far it is to the nearest surface, so the ray can safely step that far.
-    // works from outside (front_face = true) and from inside (front_face = false)
+    // works from outside and inside 
     bool hit(const ray &r, interval ray_t, phy_hit_record &rec) override
     {
         const double eps = 1e-4 * scale;          // close enough to call it the surface

@@ -6,6 +6,7 @@
 #include "../hittable.h"
 #include "../utilities/phy_bvh.h"
 
+#include <array>
 #include <set>
 
 struct phy_face_vertex
@@ -135,6 +136,8 @@ public:
 
                         triangles.push_back(
                             std::make_shared<phy_tri>(v0, v1, v2));
+                        faces.push_back({{face_indices[0], face_indices[i], face_indices[i + 1]}}); // same triangle, as indices into vertices
+
                     }
                 }
             }
@@ -338,6 +341,12 @@ public:
         return vertices;
     }
 
+    // one entry per triangle, indices into get_vertices() (model space), use world_point() to place them
+    const std::vector<std::array<int, 3>> &get_faces() const
+    {
+        return faces;
+    }
+
     // model space, add current_state.position to get world positions (same as get_vertices)
     std::vector<edge> get_edges() override
     {
@@ -358,6 +367,7 @@ private:
     point3 pos = vec3(0);
     std::string file_path;
     std::vector<vec3> vertices; // original vertices
+    std::vector<std::array<int, 3>> faces; // triangles as indices into vertices, filled with the fan triangulation in load_model
     std::shared_ptr<phy_bvh_node> model_node;
     std::vector<edge> edges; // original edges
 
