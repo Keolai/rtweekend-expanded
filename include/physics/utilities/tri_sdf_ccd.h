@@ -7,6 +7,7 @@
 #include <limits>
 
 #define MAX_GSS_STEPS 100
+#define TOUCH_SEARCHES 4 // THIS HAS TO STAY 4
 
 template <typename F> double gss_minimize(double lo, double hi, F f, double tol){ //template for inline lambdas
     constexpr double r  = 0.6180339887498949; // paper: r = phi^-1
@@ -132,7 +133,7 @@ struct moving_tri
         return corners[best]; // the search starts at this bary with t = 0
     }
 
-    // ALGORITHM 2 ==================================================
+    // ALGORITHM 2 SECTIONS ==================================================
     // THIS USES LAMBDAS !
 
     // paper algorithm 2, TEMPORAL half: bary is fixed, find a better t, t_end only shrinks, latest time of hit
@@ -182,17 +183,74 @@ struct moving_tri
                 k = i;
             }
         }
-
         // line search from bary toward that corner
         vec3 from = bary;
         vec3 to = corners[k];
         double alpha = gss_minimize(0.0, 1.0, [&](double a) { return phi_m(point_at((1 - a) * from + a * to, t)); }, tol);
         bary = (1 - alpha) * from + alpha * to;
     }
-    //END OF ALGORITHM 2 ==================================================
+    //END OF ALGORITHM 2 SECTIONS ==================================================
+
+    // Algorithm 2 full search
+    bool search_from(vec3 &bary, double &t, double scale) const
+    {
+        t = 0;
+        double t_end = 1;
+        for (int i = 0; i < 32; i++)
+        {
+            vec3 old_bary = bary;
+            double old_t = t;
+            t = temporal_step(bary, t, t_end, 1e-5);
+            spatial_step(bary, t, t_end, 1e-5);
+            if (std::fabs(t - old_t) < 1e-6 && (bary - old_bary).length() < 1e-6)
+            {
+                break;
+            }
+        }
+        return (phi_m(point_at(bary, t)) <= 1e-4 * scale) || (t_end < 1.0);
+    }
 
 };
 
+// paper algorithm 2: first time of impact between a moving triangle and the sdf!
+// corners go a0 -> a1 etc over the step, t in [0, 1] is the fraction of the step
+inline bool triangle_sdf_ccd(const phy_sdf &sdf,
+                             const vec3 &a0, const vec3 &b0, const vec3 &c0,
+                             const vec3 &a1, const vec3 &b1, const vec3 &c1,
+                             double margin, double scale, tri_sdf_hit &out)
+{
+    moving_tri tri(sdf, a0, b0, c0, a1, b1, c1, margin);
+
+    const vec3 starts[TOUCH_SEARCHES] = {vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(1 / 3.0, 1 / 3.0, 1 / 3.0)};
+
+    out.hit = false;
+
+    // WARNING: this loop is not in the paper, to help find global minimum (not promised in FW)
+    // we need it due to our SDFs, our fields dont have perfect gradients, 
+    // we start with each corner and the center (starts), since this usually solves getting stuck at local minma 
+    for (int s = 0; s < TOUCH_SEARCHES; s++) 
+    {
+        vec3 bary = starts[s];
+        double t;
+        if (tri.search_from(bary, t, scale) && (!out.hit || t < out.t)) // keep the earliest hit
+        {
+            out.hit = true;
+            out.t = t;
+            out.bay_coord = bary;
+        }
+        //can also return early if a hit is detected.
+    }
+
+    if (!out.hit)
+    {
+        return false;
+    }
+
+    out.p = tri.point_at(out.bay_coord, out.t);
+    out.n = sdf.normal_at(out.p);
+    out.gap = sdf.distance(tri.point_at(out.bay_coord, 0.0));
+    return true;
+}
 
 
 #endif
