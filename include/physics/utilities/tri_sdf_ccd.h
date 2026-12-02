@@ -67,6 +67,27 @@ struct moving_tri
     {
         return (sdf.distance(x) - margin);
     }
+
+    // paper section 4.4 
+    vec3 starting_bary() const
+    {
+        const vec3 corners[3] = {vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)};
+
+        int best = 0;
+        double best_score = std::numeric_limits<double>::max(); //I guess
+        for (int k = 0; k < 3; k++)
+        {
+            vec3 x = vert(k, 0.0);
+            double score = dot(velocity(corners[k]), sdf.normal_at(x));
+            if (score < best_score)
+            {
+                best_score = score;
+                best = k;
+            }
+        }   
+
+        return corners[best]; // the search starts at this bary with t = 0
+    }
 };
 
 template <typename F> double gss_minimize(double lo, double hi, F f, double tol){ //template for inline lambdas
@@ -81,7 +102,7 @@ template <typename F> double gss_minimize(double lo, double hi, F f, double tol)
     double f0 = f(x0), f1 = f(x1), f2 = f(x2), f3 = f(x3);
 
     // Line 6 (sign fixed: keep going while the bracket is still WIDER than tol)
-    for (int it = 0; it < MAX_GSS_STEPS && (x3 - x0) > tol; ++it) {
+    for (int i = 0; i < MAX_GSS_STEPS && (x3 - x0) > tol; ++i) {
         if (std::min(f0, f1) < std::min(f2, f3)) {
             // Lines 8-12: minimum is on the left -> drop the right segment, shift points right, compute one new point on the left
             x3 = x2; f3 = f2;
