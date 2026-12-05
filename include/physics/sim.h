@@ -48,9 +48,9 @@ enum class rigid_integrator
     runge_kutta_4
 };
 
-#define RIGID_SKIN 0.01 // gap a rigid body is pushed back to when it gets closer than this
-#define RIGID_IMPULSE_PASSES 3 //loop
-#define RIGID_BACKTRACK 0.05 // how far under a face a vertex can sink
+#define RIGID_SKIN 0.01        // gap a rigid body is pushed back to when it gets closer than this
+#define RIGID_IMPULSE_PASSES 3 // loop
+#define RIGID_BACKTRACK 0.05   // how far under a face a vertex can sink
 
 struct rigid_contact
 {
@@ -68,7 +68,7 @@ public:
     phy_hittable_list world;
     std::shared_ptr<phy_bvh_node> world_bvh;
     std::vector<particle_emitter> emitters;
-    std::vector<shared_ptr<phy_sdf>> sdf_objects; //these should all be treated as static objects
+    std::vector<shared_ptr<phy_sdf>> sdf_objects; // these should all be treated as static objects
 
     std::vector<shared_ptr<force>> forces;
     std::vector<std::shared_ptr<soft_model>> soft_bodies; // kept out of world so nodes don't hit their own triangles ehh
@@ -246,7 +246,7 @@ public:
         return duration.count();
     }
 
-    void rigid_body_step(double dt) //rigid collision main
+    void rigid_body_step(double dt) // rigid collision main
     {
         double h = dt / MS_PER_SEC;
         for (int i = 0; i < world.size(); i++)
@@ -284,10 +284,9 @@ public:
             edge_edge_contacts(*cur_model, i, next, contacts);
             sdf_contacts(*cur_model, next, contacts);
 
-
             if (!contacts.empty())
             {
-                // static contacts last 
+                // static contacts last
                 std::stable_partition(contacts.begin(), contacts.end(), [](const rigid_contact &c)
                                       { return !c.other->is_static; });
 
@@ -322,41 +321,42 @@ public:
             copy(next, cur_model->next_state);
             cur_model->set_transform(cur_model->next_state); // collision faces follow the body
         }
-
-
     }
 
     // SDF CONTACTS ==============================================
-    void sdf_contacts(model &body, state &next, std::vector<rigid_contact> &contacts){
+    void sdf_contacts(model &body, state &next, std::vector<rigid_contact> &contacts)
+    {
         std::vector<std::array<int, 3>> faces = body.get_faces();
-        std::vector<vec3> verts = body.get_vertices(); 
+        std::vector<vec3> verts = body.get_vertices();
 
-        for (int i = 0; i < faces.size(); i++){
-            vec3 tri0[3]; 
-            vec3 tri1[3]; 
-
-            for (int j = 0; j < 3; j++){ // prepare the faces
+        for (int i = 0; i < faces.size(); i++)
+        {
+            vec3 tri0[3];
+            vec3 tri1[3];
+            for (int j = 0; j < 3; j++) //prepare the faces
+            {
                 tri0[j] = body.world_point(body.current_state, verts[faces[i][j]]);
                 tri1[j] = body.world_point(next, verts[faces[i][j]]);
             }
 
-            for (int k = 0; k < sdf_objects.size(); k++){
-                tri_sdf_hit hit; 
-                if (triangle_sdf_ccd(*sdf_objects[k],
-                                 tri0[0], tri0[1], tri0[2],
-                                 tri1[0], tri1[1], tri1[2],
-                                 RIGID_SKIN, 1.0, hit))
+            for (int k = 0; k < sdf_objects.size(); k++)
             {
-                rigid_contact c;
-                c.p = hit.p;
-                c.n = hit.n;     // grad phi, points out of the sdf toward the body
-                c.gap = hit.gap; // sdf distance of the contact point at the start of the step
-                c.other = sdf_objects[k];
-                contacts.push_back(c);
+                tri_sdf_hit hit;
+                if (triangle_sdf_ccd(*sdf_objects[k],
+                                     tri0[0], tri0[1], tri0[2],
+                                     tri1[0], tri1[1], tri1[2],
+                                     RIGID_SKIN, 1.0, hit))
+                {
+                    rigid_contact c;
+                    c.p = hit.p;
+                    c.n = hit.n;     // points towards body
+                    c.gap = hit.gap; // sdf distance from body at start of step
+                    c.other = sdf_objects[k];
+                    contacts.push_back(c);
+                }
             }
         }
     }
-
 
     // END OF SDF FUNCTIONS ====================================
 
@@ -423,7 +423,7 @@ public:
             {
                 rigid_contact c;
                 c.p = rec.p;
-                c.n = rec.normal; // already faces back toward the vertex
+                c.n = rec.normal;                                                // already faces back toward the vertex
                 c.gap = (rec.t - RIGID_BACKTRACK) * -dot(direction, rec.normal); // negative when the vertex started inside
                 c.other = hit_object;
                 contacts.push_back(c);
