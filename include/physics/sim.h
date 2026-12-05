@@ -12,6 +12,7 @@
 
 #include "utilities/phy_bvh.h"
 #include "utilities/particle_bvh.h"
+#include "utilities/tri_sdf_ccd.h"
 
 #include "flock_behaviors/boids.h"
 #include "flock_behaviors/sph.h"
@@ -281,6 +282,7 @@ public:
             vertex_face_contacts(*cur_model, i, next, contacts);
             face_vertex_contacts(*cur_model, i, next, contacts);
             edge_edge_contacts(*cur_model, i, next, contacts);
+            sdf_contacts(*cur_model, next, contacts);
 
 
             if (!contacts.empty())
@@ -327,7 +329,32 @@ public:
     // SDF CONTACTS ==============================================
     void sdf_contacts(model &body, state &next, std::vector<rigid_contact> &contacts){
         std::vector<std::array<int, 3>> faces = body.get_faces();
+        std::vector<vec3> verts = body.get_vertices(); 
 
+        for (int i = 0; i < faces.size(); i++){
+            vec3 tri0[3]; 
+            vec3 tri1[3]; 
+
+            for (int j = 0; j < 3; j++){ // prepare the faces
+                tri0[j] = body.world_point(body.current_state, verts[faces[i][j]]);
+                tri1[j] = body.world_point(next, verts[faces[i][j]]);
+            }
+
+            for (int k = 0; k < sdf_objects.size(); k++){
+                tri_sdf_hit hit; 
+                if (triangle_sdf_ccd(*sdf_objects[k],
+                                 tri0[0], tri0[1], tri0[2],
+                                 tri1[0], tri1[1], tri1[2],
+                                 RIGID_SKIN, 1.0, hit))
+            {
+                rigid_contact c;
+                c.p = hit.p;
+                c.n = hit.n;     // grad phi, points out of the sdf toward the body
+                c.gap = hit.gap; // sdf distance of the contact point at the start of the step
+                c.other = sdf_objects[k];
+                contacts.push_back(c);
+            }
+        }
     }
 
 
