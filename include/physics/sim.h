@@ -245,7 +245,7 @@ public:
         return duration.count();
     }
 
-    void rigid_body_step(double dt)
+    void rigid_body_step(double dt) //rigid collision main
     {
         double h = dt / MS_PER_SEC;
         for (int i = 0; i < world.size(); i++)
@@ -276,10 +276,12 @@ public:
                 break;
             }
 
+            // populate contacts list
             std::vector<rigid_contact> contacts;
             vertex_face_contacts(*cur_model, i, next, contacts);
             face_vertex_contacts(*cur_model, i, next, contacts);
             edge_edge_contacts(*cur_model, i, next, contacts);
+
 
             if (!contacts.empty())
             {
@@ -318,7 +320,20 @@ public:
             copy(next, cur_model->next_state);
             cur_model->set_transform(cur_model->next_state); // collision faces follow the body
         }
+
+
     }
+
+    // SDF CONTACTS ==============================================
+    void sdf_contacts(model &body, state &next, std::vector<rigid_contact> &contacts){
+        std::vector<std::array<int, 3>> faces = body.get_faces();
+
+    }
+
+
+    // END OF SDF FUNCTIONS ====================================
+
+    // RIGID BODY CONTACT FUNCTIONS ====================================
 
     // moves the body back out to surface
     void push_apart(model &body, state &next, rigid_contact &c)
@@ -661,6 +676,8 @@ public:
         }
         rigid.next_state.position += normal * 0.01;
     }
+
+    // END OF RIGID CONTACT FUNCTIONS =================================
 
     void particle_step(double dt)
     { // particles are a lot less expensive than real objects
