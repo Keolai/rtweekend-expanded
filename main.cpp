@@ -201,8 +201,8 @@ int main()
     sim.set_rigid_integrator(rigid_integrator::runge_kutta_4);
     //START OF WORLD DEF ===================
 
-    int sdf_id = sim.add_sdf_object("models/sdf/grid/Fish.npz", vec3(0, 0, 0), 10.0);
-    auto render_sdf = std::make_shared<sdf>("models/sdf/grid/Fish.npz", mat, vec3(0, 0, 0), 10.0);
+    int sdf_id = sim.add_sdf_object("models/sdf/grid/Teapot.npz", vec3(0, 0, 0), 10.0);
+    auto render_sdf = std::make_shared<sdf>("models/sdf/grid/Teapot.npz", mat, vec3(0, 0, 0), 10.0);
     world.add(render_sdf);
     sim.connect_objects(render_sdf->id, sdf_id);
 
@@ -230,7 +230,7 @@ int main()
     cam.lookat = point3(0, 0, 0);
     cam.vup = vec3(0, 1, 0);
     cam.ambient = color(0.1);
-    cam.image_resolution = 4;
+    cam.image_resolution = 1;
     cam.shadow_samples = 1; // 0 == no shadows
 
     // cam.add_light(std::make_shared<spot_light>(point3(1,3,5), color(0.7,0.7,0.4), 150, 0.22,0.3,vec3(0,0,-2)));
