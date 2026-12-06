@@ -205,6 +205,10 @@ int main()
     auto render_sdf = std::make_shared<sdf>("models/sdf/grid/Fish.npz", mat, vec3(0, 0, 0), 10.0);
     world.add(render_sdf);
     sim.connect_objects(render_sdf->id, sdf_id);
+
+    int cube_id = sim.add_mesh_to_world("models/cube.obj",false,true,1.0, vec3(0,10,0),vec3(0),vec3(0));
+    auto cube_mesh = std::make_shared<mesh>("models/cube.obj",cube_mat,world);
+    sim.connect_objects(cube_mesh->id,cube_id);
     //END OF WORLD DEF ====================
     
 
@@ -226,7 +230,7 @@ int main()
     cam.lookat = point3(0, 0, 0);
     cam.vup = vec3(0, 1, 0);
     cam.ambient = color(0.1);
-    cam.image_resolution = 1;
+    cam.image_resolution = 4;
     cam.shadow_samples = 1; // 0 == no shadows
 
     // cam.add_light(std::make_shared<spot_light>(point3(1,3,5), color(0.7,0.7,0.4), 150, 0.22,0.3,vec3(0,0,-2)));
