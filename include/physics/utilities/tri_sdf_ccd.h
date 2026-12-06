@@ -76,6 +76,7 @@ struct tri_sdf_hit
     vec3 extra_p[2];
     vec3 extra_n[2];
     double extra_gap[2];
+    vec3 extra_bary[2];
 };
 
 // a triangle whose corners move in straight lines from start[k] (t = 0) to end[k] (t = 1) over one rigid step
@@ -339,6 +340,8 @@ inline bool triangle_sdf_ccd(const phy_sdf &sdf,
         out.extra_p[out.extra_count] = p;
         out.extra_n[out.extra_count] = sdf.normal_at(p);
         out.extra_gap[out.extra_count] = sdf.distance(tri.point_at(bary, 0.0));
+        out.extra_bary[out.extra_count] = bary;
+        
         out.extra_count++;
     }
 

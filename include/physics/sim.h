@@ -52,12 +52,15 @@ enum class rigid_integrator
 #define RIGID_IMPULSE_PASSES 3 // loop
 #define RIGID_BACKTRACK 0.05   // how far under a face a vertex can sink
 
+#define SDF_RECHECK_PASSES 2 // sdf contact passes after impulses
+
 struct rigid_contact
 {
     vec3 p;     // world space contact point
     vec3 n;     // unit, points from the other object toward the rigid body
     double gap; // distance between the two along n at the start of the step
     std::shared_ptr<phy_hittable> other;
+    double toi = 1.0; // time of impact, only sdfs set it
 };
 
 class sim
@@ -303,6 +306,48 @@ public:
                 next.position = cur_model->current_state.position + next.velocity * h;
                 next.orientation = quat::integrate(cur_model->current_state.orientation, next.angular_velocity, h);
 
+                // SDF IMPULSE FIXES ================================
+
+                // paper 6 (LIMITATIONS): the response can cause new sdf hits in the same step, check path again!
+                for (int pass = 0; pass < SDF_RECHECK_PASSES; pass++)
+                {
+                    std::vector<rigid_contact> recheck;
+                    sdf_contacts(*cur_model, next, recheck);
+                    if (recheck.empty())
+                    {
+                        break;
+                    }
+                    for (int k = 0; k < RIGID_IMPULSE_PASSES; k++)
+                    {
+                        for (rigid_contact &c : recheck)
+                        {
+                            rigid_contact_impulse(*cur_model, next, c);
+                        }
+                    }
+                    next.position = cur_model->current_state.position + next.velocity * h;
+                    next.orientation = quat::integrate(cur_model->current_state.orientation, next.angular_velocity, h);
+                }
+
+                // still hitting after all passes: only move up to the first time of impact
+                std::vector<rigid_contact> last;
+                sdf_contacts(*cur_model, next, last);
+                double toi = 1.0;
+                for (rigid_contact &c : last)
+                {
+                    if (contact_normal_velocity(*cur_model, next, c) >= 0.0)
+                    {
+                        continue; // separating or sliding along the surface, don't go deeper
+                    }
+                    toi = std::min(toi, c.toi);
+                }
+                if (toi < 1.0)
+                {
+                    next.position = cur_model->current_state.position + next.velocity * (h * toi);
+                    next.orientation = quat::integrate(cur_model->current_state.orientation, next.angular_velocity, h * toi);
+                }
+
+                // END OF SDF IMPULSE FIXES ===================================
+
                 // only push out when closer than the skin to prevent creep
                 rigid_contact *deepest = &contacts[0];
                 for (rigid_contact &c : contacts)
@@ -348,19 +393,23 @@ public:
                                      RIGID_SKIN, 1.0, hit))
                 {
                     rigid_contact c;
-                    c.p = hit.p;
+                    // c.p = hit.p
+                    c.p = hit.bay_coord.x() * tri1[0] + hit.bay_coord.y() * tri1[1] + hit.bay_coord.z() * tri1[2];
                     c.n = hit.n;     // points towards body
                     c.gap = hit.gap; // sdf distance from body at start of step
                     c.other = sdf_objects[k];
+                    c.toi = hit.t;
                     contacts.push_back(c);
 
                     for (int e = 0; e < hit.extra_count; e++)
                     {
                         rigid_contact extra;
-                        extra.p = hit.extra_p[e];
+                        // extra.p = hit.extra_p[e];
+                        extra.p = hit.extra_bary[e].x() * tri1[0] + hit.extra_bary[e].y() * tri1[1] + hit.extra_bary[e].z() * tri1[2];
                         extra.n = hit.extra_n[e];
                         extra.gap = hit.extra_gap[e];
                         extra.other = sdf_objects[k];
+                        extra.toi = hit.t;
                         contacts.push_back(extra);
                     }
                 }
@@ -371,6 +420,14 @@ public:
     // END OF SDF FUNCTIONS ====================================
 
     // RIGID BODY CONTACT FUNCTIONS ====================================
+
+    // speed of the body point c.p along c.n, negative means moving into the other object
+    double contact_normal_velocity(model &body, state &next, rigid_contact &c)
+    {
+        vec3 r = c.p - body.com_world(next);
+        vec3 v = next.velocity + cross(next.angular_velocity, r);
+        return dot(v, c.n);
+    }
 
     // moves the body back out to surface
     void push_apart(model &body, state &next, rigid_contact &c)
