@@ -71,8 +71,11 @@ struct tri_sdf_hit
     vec3 p;
     vec3 n;
     double gap;
-    vec3 extra_p[2]; // for tri subdivision
-    int extra_count;
+
+    int extra_count = 0;
+    vec3 extra_p[2];
+    vec3 extra_n[2];
+    double extra_gap[2];
 };
 
 // a triangle whose corners move in straight lines from start[k] (t = 0) to end[k] (t = 1) over one rigid step
@@ -192,7 +195,7 @@ struct moving_tri
             t_end = std::min(t_end, t);
         }
 
-        // support vertex (eq 15): the corner furthest downhill along the gradient
+        // support vertex (eq 15): the corner furthest dhit_regionhill along the gradient
         vec3 g = sdf.normal_at(x); // gradient
         int k = 0;
         double best = dot(vert(0, t), g);
@@ -231,6 +234,31 @@ struct moving_tri
             }
         }
         return (phi_m(point_at(bary, t)) <= 1e-4 * scale) || (t_end < 1.0);
+    }
+
+    // paper 4.5 / Macklin DCD: deepest point inside the sub triangle (corner barys sub[0..2]) at fixed time t
+    // returns the bary on the WHOLE triangle
+    // A Unified Discrete Collision Framework for Triangle Primitives
+    vec3 sub_triangle_dcd(const vec3 sub[3], double t) const
+    {
+        vec3 p0 = point_at(sub[0], t);
+        vec3 p1 = point_at(sub[1], t);
+        vec3 p2 = point_at(sub[2], t);
+        moving_tri frozen(sdf, p0, p1, p2, p0, p1, p2, margin); // start == end, time doesn't matter
+
+        vec3 b = vec3(1 / 3.0, 1 / 3.0, 1 / 3.0);
+        double unused_t_end = 1.0;
+        for (int i = 0; i < 16; i++)
+        {
+            vec3 old_b = b;
+            frozen.spatial_step(b, 0.0, unused_t_end, 1e-5);
+            if ((b - old_b).length() < 1e-6)
+            {
+                break;
+            }
+        }
+        // sub triangle bary to whole triangle bary
+        return b.x() * sub[0] + b.y() * sub[1] + b.z() * sub[2];
     }
 };
 
@@ -271,6 +299,49 @@ inline bool triangle_sdf_ccd(const phy_sdf &sdf,
     out.p = tri.point_at(out.bay_coord, out.t);
     out.n = sdf.normal_at(out.p);
     out.gap = sdf.distance(tri.point_at(out.bay_coord, 0.0));
+
+    // END OF MAIN HIT TESTING
+
+    // paper 4.5: adaptive subdivision, look for simultaneous contacts in the 2 sub triangles without x_c
+    // one test of subdivisions should be okay
+    const vec3 A(1, 0, 0), B(0, 1, 0), C(0, 0, 1), G(1 / 3.0, 1 / 3.0, 1 / 3.0);
+    const vec3 regions[3][3] = {{B, C, G},  // A: u smallest
+                                {A, G, C},  // B: v smallest
+                                {A, B, G}}; // C: w smallest
+    double u = out.bay_coord.x(), v = out.bay_coord.y(), w = out.bay_coord.z();
+    int hit_region = 2; // index of sub triangle that contains the first hit
+    if (u <= v && u <= w)
+    {
+        hit_region = 0;
+    }
+    else if (v <= u && v <= w)
+    {
+        hit_region = 1;
+    }
+
+    double accept = margin; // tolerance 
+    for (int r = 0; (r < 3 && out.extra_count < 2); r++)
+    {
+        if (r == hit_region)
+        {
+            continue;
+        }
+        vec3 bary = tri.sub_triangle_dcd(regions[r], out.t);
+        vec3 p = tri.point_at(bary, out.t);
+        if (tri.phi_m(p) > accept)
+        {
+            continue; // nothing touching
+        }
+        if ((p - out.p).length() < 1e-4) // same point as x_c (ended on the shared edge)
+        {
+            continue;
+        }
+        out.extra_p[out.extra_count] = p;
+        out.extra_n[out.extra_count] = sdf.normal_at(p);
+        out.extra_gap[out.extra_count] = sdf.distance(tri.point_at(bary, 0.0));
+        out.extra_count++;
+    }
+
     return true;
 }
 

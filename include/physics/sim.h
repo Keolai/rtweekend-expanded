@@ -333,7 +333,7 @@ public:
         {
             vec3 tri0[3];
             vec3 tri1[3];
-            for (int j = 0; j < 3; j++) //prepare the faces
+            for (int j = 0; j < 3; j++) // prepare the faces
             {
                 tri0[j] = body.world_point(body.current_state, verts[faces[i][j]]);
                 tri1[j] = body.world_point(next, verts[faces[i][j]]);
@@ -353,6 +353,16 @@ public:
                     c.gap = hit.gap; // sdf distance from body at start of step
                     c.other = sdf_objects[k];
                     contacts.push_back(c);
+
+                    for (int e = 0; e < hit.extra_count; e++)
+                    {
+                        rigid_contact extra;
+                        extra.p = hit.extra_p[e];
+                        extra.n = hit.extra_n[e];
+                        extra.gap = hit.extra_gap[e];
+                        extra.other = sdf_objects[k];
+                        contacts.push_back(extra);
+                    }
                 }
             }
         }
