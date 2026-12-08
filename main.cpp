@@ -26,8 +26,8 @@
 
 #define SIM_RATE_MS 10 // interval
 
-#define RECORDING false
-#define MAX_RECORDING_STEPS 1000
+#define RECORDING true
+#define MAX_RECORDING_STEPS 500
 
 std::atomic<bool> running{true};
 std::mutex state_mutex;
@@ -199,18 +199,22 @@ int main()
 
     sim.set_soft_integrator(soft_integrator::runge_kutta_4);
     sim.set_rigid_integrator(rigid_integrator::runge_kutta_4);
-    //START OF WORLD DEF ===================
+    // START OF WORLD DEF ===================
 
-    int sdf_id = sim.add_sdf_object("models/sdf/grid/Teapot.npz", vec3(0, 0, 0), 10.0);
-    auto render_sdf = std::make_shared<sdf>("models/sdf/grid/Teapot.npz", mat, vec3(0, 0, 0), 10.0);
-    world.add(render_sdf);
-    sim.connect_objects(render_sdf->id, sdf_id);
+    // int sdf_id = sim.add_sdf_object("models/sdf/grid/chicken.npz", vec3(0, 0, 0), 1.0);
+    // auto render_sdf = std::make_shared<sdf>("models/sdf/grid/chicken.npz", mat, vec3(0, 0, 0), 1.0);
+    // world.add(render_sdf);
+    // sim.connect_objects(render_sdf->id, sdf_id);
 
-    int cube_id = sim.add_mesh_to_world("models/cube.obj",false,true,1.0, vec3(0,10,0),vec3(0),vec3(0));
-    auto cube_mesh = std::make_shared<mesh>("models/cube.obj",cube_mat,world);
-    sim.connect_objects(cube_mesh->id,cube_id);
-    //END OF WORLD DEF ====================
-    
+    int chicken_id = sim.add_mesh_to_world("models/chicken.obj", true, false, 1.0, vec3(0,0,0), vec3(0), vec3(0));
+    auto chicken_mesh = std::make_shared<mesh>("models/chicken.obj", mat, world);
+    sim.connect_objects(chicken_mesh->id, chicken_id);
+
+
+    int cube_id = sim.add_mesh_to_world("models/cube.obj", false, true, 1.0, vec3(0,10,0), vec3(0), vec3(0));
+    auto cube_mesh = std::make_shared<mesh>("models/cube.obj", chicken_mat, world);
+    sim.connect_objects(cube_mesh->id, cube_id);
+    // END OF WORLD DEF ====================
 
     sim.set_render_objects(world);
 
@@ -226,15 +230,15 @@ int main()
     cam.max_depth = 25;
 
     cam.vfov = 70;
-    cam.lookfrom = point3(4, 5,1 ); // 0 5 10 default
+    cam.lookfrom = point3(6, 0, 1); // 0 5 10 default
     cam.lookat = point3(0, 0, 0);
     cam.vup = vec3(0, 1, 0);
     cam.ambient = color(0.1);
-    cam.image_resolution = 1;
+    cam.image_resolution = 4;
     cam.shadow_samples = 1; // 0 == no shadows
 
     // cam.add_light(std::make_shared<spot_light>(point3(1,3,5), color(0.7,0.7,0.4), 150, 0.22,0.3,vec3(0,0,-2)));
-    cam.add_light(std::make_shared<light>(point3(5, 10, 0), vec3(1.), 100));
+    cam.add_light(std::make_shared<light>(point3(5, 15, 0), vec3(1.), 100));
     // window stuff
     window win = window(cam.get_height(), cam.image_width);
     gui_setup(win, cam.get_height());
